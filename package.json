@@ -1,0 +1,17 @@
+{
+  "name": "livechat-pro-backend",
+  "version": "1.0.0",
+  "description": "Backend WS/HTTP for LiveChat Pro (Render/Railway/Fly)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "ws": "^8.18.0",
+    "uuid": "^9.0.1"
+  },
+  "engines": {
+    "node": ">=18.x"
+  }
+}

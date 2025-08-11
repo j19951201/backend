@@ -1,0 +1,9 @@
+
+services:
+  - type: web
+    name: livechat-pro-backend
+    env: docker
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /health
+    region: oregon

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Caffe Store ☕</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+  <!-- ── NAVIGATION ──────────────────────────────────────────────────── -->
+  <nav class="navbar">
+    <a class="brand" href="#home">☕ Caffe Store</a>
+    <ul class="nav-links">
+      <li><a href="#menu">Menu</a></li>
+      <li><a href="#about">About</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ul>
+    <button class="cart-btn" id="cartBtn" aria-label="Open cart">
+      🛒 <span class="cart-count" id="cartCount">0</span>
+    </button>
+    <button class="hamburger" id="hamburger" aria-label="Toggle menu">☰</button>
+  </nav>
+
+  <!-- ── HERO ────────────────────────────────────────────────────────── -->
+  <section class="hero" id="home">
+    <div class="hero-content">
+      <h1>Life is too short<br/>for bad coffee.</h1>
+      <p>Specialty coffee, fresh pastries &amp; warm vibes — every single day.</p>
+      <a href="#menu" class="btn-primary">Explore Menu</a>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="cup-wrap">
+        <span class="big-cup">☕</span>
+        <div class="steam">
+          <span></span><span></span><span></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── FEATURES BAR ─────────────────────────────────────────────────── -->
+  <section class="features-bar">
+    <div class="feature"><span>🌱</span> Ethically sourced beans</div>
+    <div class="feature"><span>🏆</span> Award-winning baristas</div>
+    <div class="feature"><span>🚀</span> Ready in minutes</div>
+    <div class="feature"><span>💚</span> Eco-friendly packaging</div>
+  </section>
+
+  <!-- ── MENU ─────────────────────────────────────────────────────────── -->
+  <section class="menu-section" id="menu">
+    <div class="container">
+      <h2>Our Menu</h2>
+      <p class="section-sub">Crafted with passion, served with love.</p>
+
+      <div class="filter-tabs" role="tablist">
+        <button class="tab active" data-cat="all"   role="tab">All</button>
+        <button class="tab"        data-cat="coffee" role="tab">Coffee ☕</button>
+        <button class="tab"        data-cat="cold"   role="tab">Cold Drinks 🧊</button>
+        <button class="tab"        data-cat="food"   role="tab">Food 🥐</button>
+      </div>
+
+      <div class="menu-grid" id="menuGrid">
+        <!-- Populated by JS -->
+        <div class="menu-loading">Loading menu…</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── ABOUT ─────────────────────────────────────────────────────────── -->
+  <section class="about-section" id="about">
+    <div class="container about-inner">
+      <div class="about-text">
+        <h2>Our Story</h2>
+        <p>
+          Born from a love of exceptional coffee, <strong>Caffe Store</strong> opened its
+          doors in 2018 with a simple mission: bring the finest single-origin beans
+          from around the world to your cup.
+        </p>
+        <p>
+          Every recipe is perfected by our team of certified baristas who treat coffee
+          as an art form. Whether you prefer a classic espresso or an indulgent mocha,
+          we have something crafted just for you.
+        </p>
+        <a href="#menu" class="btn-secondary">See Our Menu</a>
+      </div>
+      <div class="about-emoji" aria-hidden="true">
+        <span>🫘</span>
+        <span>☕</span>
+        <span>🥐</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── CONTACT / ORDER FORM ─────────────────────────────────────────── -->
+  <section class="contact-section" id="contact">
+    <div class="container">
+      <h2>Place Your Order</h2>
+      <p class="section-sub">Fill in your details and we'll prepare your order fresh.</p>
+      <div id="orderConfirm" class="order-confirm hidden"></div>
+      <form id="orderForm" novalidate>
+        <div class="form-row">
+          <label for="custName">Your Name</label>
+          <input id="custName" type="text" placeholder="Jane Doe" required autocomplete="name" />
+        </div>
+        <div class="form-row">
+          <label for="custEmail">Email Address</label>
+          <input id="custEmail" type="email" placeholder="jane@example.com" required autocomplete="email" />
+        </div>
+        <div class="form-row">
+          <label>Your Cart</label>
+          <div id="formCartSummary" class="form-cart-summary">
+            <span class="empty-cart-msg">No items in cart yet — add some from the menu above!</span>
+          </div>
+        </div>
+        <button type="submit" class="btn-primary" id="submitOrderBtn" disabled>
+          Submit Order
+        </button>
+        <p id="formError" class="form-error hidden"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ── FOOTER ────────────────────────────────────────────────────────── -->
+  <footer class="footer">
+    <p>© 2025 Caffe Store · Made with ❤️ &amp; ☕</p>
+    <p class="footer-links">
+      <a href="#home">Home</a> · <a href="#menu">Menu</a> · <a href="#about">About</a> · <a href="#contact">Contact</a>
+    </p>
+  </footer>
+
+  <!-- ── CART DRAWER ───────────────────────────────────────────────────── -->
+  <aside class="cart-drawer" id="cartDrawer" aria-label="Shopping cart">
+    <div class="cart-header">
+      <h3>Your Cart 🛒</h3>
+      <button class="close-cart" id="closeCart" aria-label="Close cart">✕</button>
+    </div>
+    <div class="cart-items" id="cartItems">
+      <p class="empty-msg">Your cart is empty.</p>
+    </div>
+    <div class="cart-footer">
+      <div class="cart-total">Total: <strong id="cartTotal">$0.00</strong></div>
+      <a href="#contact" class="btn-primary full-width" id="checkoutBtn">Checkout</a>
+    </div>
+  </aside>
+  <div class="cart-overlay" id="cartOverlay"></div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>

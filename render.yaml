@@ -1,7 +1,7 @@
 
 services:
   - type: web
-    name: livechat-pro-backend
+    name: caffe-store
     env: docker
     plan: free
     autoDeploy: true

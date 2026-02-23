@@ -1,136 +1,92 @@
-
 /**
- * LiveChat Pro - Node backend (Express + WebSocket)
- * - Serves static files
- * - Rooms, chat, presence
- * - WebRTC signaling (offer/answer/candidates)
- * - NOT production-ready (in-memory store)
+ * Caffe Store — Express backend
+ * - Serves static files from /public
+ * - REST API: GET /api/menu, POST /api/orders
+ * - In-memory order store (swap for DB in production)
  */
 const express = require('express');
 const path = require('path');
-const { WebSocketServer } = require('ws');
 const { v4: uuidv4 } = require('uuid');
+const rateLimit = require('express-rate-limit');
 
 const app = express();
 const PORT = process.env.PORT || 8080;
 
-app.use(express.json({ limit: '2mb' }));
+// ── Rate limiters ─────────────────────────────────────────────────────────────
+const generalLimiter = rateLimit({ windowMs: 60_000, max: 100, standardHeaders: true, legacyHeaders: false });
+const orderLimiter   = rateLimit({ windowMs: 60_000, max: 10,  standardHeaders: true, legacyHeaders: false });
+
+app.use(generalLimiter);
+
+app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
+app.use(express.static(path.join(__dirname, 'public')));
 
-app.use(express.static(path.join(__dirname, 'public'), {
-  setHeaders: (res, filePath) => {
-    if (filePath.endsWith('sw.js')) {
-      res.set('Service-Worker-Allowed', '/');
-    }
-  }
-}));
+// ── Menu data ─────────────────────────────────────────────────────────────────
+const menu = [
+  { id: 1,  category: 'coffee', name: 'Espresso',        description: 'Rich and bold single shot.',              price: 2.50, emoji: '☕' },
+  { id: 2,  category: 'coffee', name: 'Cappuccino',      description: 'Espresso with steamed milk foam.',        price: 3.80, emoji: '☕' },
+  { id: 3,  category: 'coffee', name: 'Caffe Latte',     description: 'Espresso with velvety steamed milk.',     price: 4.20, emoji: '🥛' },
+  { id: 4,  category: 'coffee', name: 'Americano',       description: 'Espresso diluted with hot water.',        price: 3.00, emoji: '☕' },
+  { id: 5,  category: 'coffee', name: 'Flat White',      description: 'Double espresso with micro-foam milk.',   price: 4.00, emoji: '☕' },
+  { id: 6,  category: 'coffee', name: 'Mocha',           description: 'Espresso, chocolate & steamed milk.',     price: 4.50, emoji: '🍫' },
+  { id: 7,  category: 'cold',   name: 'Iced Latte',      description: 'Espresso over ice with cold milk.',       price: 4.80, emoji: '🧊' },
+  { id: 8,  category: 'cold',   name: 'Cold Brew',       description: '12-hour slow-steeped cold coffee.',       price: 4.50, emoji: '🧊' },
+  { id: 9,  category: 'cold',   name: 'Frappuccino',     description: 'Blended iced coffee with cream.',         price: 5.50, emoji: '🥤' },
+  { id: 10, category: 'food',   name: 'Croissant',       description: 'Buttery, flaky French pastry.',           price: 2.80, emoji: '🥐' },
+  { id: 11, category: 'food',   name: 'Blueberry Muffin',description: 'Moist muffin bursting with berries.',     price: 3.20, emoji: '🫐' },
+  { id: 12, category: 'food',   name: 'Cheesecake Slice',description: 'Creamy New York-style cheesecake.',       price: 4.90, emoji: '🍰' },
+];
 
-// Minimal healthcheck
+// ── In-memory orders ───────────────────────────────────────────────────────────
+const orders = [];
+
+// ── API routes ────────────────────────────────────────────────────────────────
 app.get('/health', (_, res) => res.json({ ok: true }));
 
-const server = app.listen(PORT, () => {
-  console.log(`LiveChat Pro running on http://localhost:${PORT}`);
-});
+app.get('/api/menu', (_, res) => res.json(menu));
 
-// --- WebSocket (chat + signaling) ---
-const wss = new WebSocketServer({ server });
+app.post('/api/orders', orderLimiter, (req, res) => {
+  const { customerName, email, items } = req.body;
 
-/** In-memory rooms:
- * rooms = {
- *   roomId: {
- *     users: Map<clientId, {name, ws}>,
- *     password?: string
- *   }
- * }
- */
-const rooms = new Map();
-
-function broadcast(roomId, data, excludeId = null) {
-  const room = rooms.get(roomId);
-  if (!room) return;
-  for (const [cid, info] of room.users.entries()) {
-    if (cid === excludeId) continue;
-    try { info.ws.send(JSON.stringify(data)); } catch {}
+  if (!customerName || !email || !Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: 'customerName, email and items are required.' });
   }
-}
 
-function safeParse(msg) {
-  try { return JSON.parse(msg); } catch (e) { return {}; }
-}
-
-wss.on('connection', (ws) => {
-  const clientId = uuidv4();
-  let joinedRoom = null;
-
-  ws.on('message', (message) => {
-    const data = safeParse(message);
-    const type = data.type;
-
-    if (type === 'join') {
-      const { roomId, name, password } = data;
-      if (!rooms.has(roomId)) {
-        rooms.set(roomId, { users: new Map(), password: password || null });
-      } else {
-        const room = rooms.get(roomId);
-        if (room.password && room.password !== (password || null)) {
-          ws.send(JSON.stringify({ type: 'error', message: 'Invalid room password' }));
-          return;
-        }
-      }
-      joinedRoom = roomId;
-      rooms.get(roomId).users.set(clientId, { name: name || 'Guest', ws });
-      // Notify others
-      broadcast(roomId, { type: 'presence', action: 'join', clientId, name }, clientId);
-      // Send roster + count
-      const roster = Array.from(rooms.get(roomId).users.entries()).map(([id, info]) => ({ id, name: info.name }));
-      ws.send(JSON.stringify({ type: 'welcome', clientId, roster }));
-      broadcast(roomId, { type: 'count', count: rooms.get(roomId).users.size });
-      return;
+  for (const item of items) {
+    const product = menu.find(m => m.id === item.id);
+    if (!product) {
+      return res.status(400).json({ error: `Unknown product id: ${item.id}` });
     }
-
-    if (!joinedRoom) {
-      ws.send(JSON.stringify({ type: 'error', message: 'Join a room first' }));
-      return;
+    if (!Number.isInteger(item.qty) || item.qty < 1) {
+      return res.status(400).json({ error: 'Each item must have a positive integer qty.' });
     }
+  }
 
-    switch (type) {
-      case 'chat':
-        broadcast(joinedRoom, { type: 'chat', from: clientId, name: data.name, text: data.text, ts: Date.now() });
-        break;
-      case 'reaction':
-        broadcast(joinedRoom, { type: 'reaction', from: clientId, emoji: data.emoji });
-        break;
-      // WebRTC signaling
-      case 'signal-offer':
-      case 'signal-answer':
-      case 'signal-candidate':
-        // Forward to target
-        const targetId = data.to;
-        const room = rooms.get(joinedRoom);
-        if (!room) return;
-        const target = room.users.get(targetId);
-        if (target) {
-          target.ws.send(JSON.stringify({ ...data, from: clientId }));
-        }
-        break;
-      // Simple badges demo
-      case 'badge':
-        broadcast(joinedRoom, { type: 'badge', from: clientId, badge: data.badge });
-        break;
-      default:
-        ws.send(JSON.stringify({ type: 'error', message: 'Unknown type' }));
-    }
+  const enriched = items.map(item => {
+    const product = menu.find(m => m.id === item.id);
+    return { ...product, qty: item.qty, subtotal: +(product.price * item.qty).toFixed(2) };
   });
 
-  ws.on('close', () => {
-    if (joinedRoom && rooms.has(joinedRoom)) {
-      const room = rooms.get(joinedRoom);
-      room.users.delete(clientId);
-      broadcast(joinedRoom, { type: 'presence', action: 'leave', clientId });
-      broadcast(joinedRoom, { type: 'count', count: room.users.size });
-      if (room.users.size === 0) {
-        rooms.delete(joinedRoom);
-      }
-    }
-  });
+  const total = enriched.reduce((sum, i) => sum + i.subtotal, 0);
+
+  const order = {
+    id: uuidv4(),
+    customerName,
+    email,
+    items: enriched,
+    total: +total.toFixed(2),
+    status: 'received',
+    createdAt: new Date().toISOString(),
+  };
+
+  orders.push(order);
+  res.status(201).json(order);
 });
+
+app.get('/api/orders', (_, res) => res.json(orders));
+
+// ── SPA fallback ──────────────────────────────────────────────────────────────
+app.get('*', (_, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+
+app.listen(PORT, () => console.log(`Caffe Store running on http://localhost:${PORT}`));
